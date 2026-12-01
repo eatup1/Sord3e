@@ -12,6 +12,10 @@ file(GLOB_RECURSE SWD3E_SOURCES CONFIGURE_DEPENDS
     "${OPENSWD3E_ROOT}/src/*.c")
 list(FILTER SWD3E_SOURCES EXCLUDE REGEX "_win\\.c(pp)?$")
 list(FILTER SWD3E_SOURCES EXCLUDE REGEX "/tests/")
+# 阶段一不接 FFmpeg：音频/视频解码源文件暂不编入（头文件干净，调用点编译期通过）
+list(FILTER SWD3E_SOURCES EXCLUDE REGEX "platform/audio_decoder\\.cpp$")
+list(FILTER SWD3E_SOURCES EXCLUDE REGEX "platform/media_decoder\\.cpp$")
+
 
 # 生成 build_options.h（上游用 configure_file；仓库只提供 .in 模板）
 set(SWD3_DIAGNOSTICS false)
