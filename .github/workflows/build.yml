@@ -111,7 +111,8 @@ jobs:
           # E) 进地图卡死修复：FirstVisitFlags 表(0x19)原先只判 MapsWord!=0 作终止、无越界保护，
           #    原版资源缺该表条目时越界 MapsWord 返回 0xFFFF 使条件恒真 -> 死循环；补 at+1<data.size()。
           sed -i 's#MapsWord(data, at) != 0; at += kFirstVisitPairBytes#MapsWord(data, at) != 0 \&\& at + 1 < data.size(); at += kFirstVisitPairBytes#' app/jni/OpenSWD3e/src/game/game_field.cpp
-          # F) LoadCity 诊断日志：重跑后日志停在最后一条 DIAG，即卡死阶段。
+          # F) 诊断日志：重跑后日志停在最后一条 DIAG，即卡死阶段（after loading-start / after music-zone /
+          #    before LoadMap / LoadMap returned / after camera）。若修复后仍卡，凭最后一条 DIAG 定位。
           sed -i '/this->ShowLoading(kLoadingStart);/a\        LogInfo(u8"DIAG: after loading-start");' app/jni/OpenSWD3e/src/game/game_field.cpp
           sed -i '/this->MusicZone(map);/a\        LogInfo(u8"DIAG: after music-zone");' app/jni/OpenSWD3e/src/game/game_field.cpp
           sed -i '/if (!this->field.LoadMap(unit, this->systemFlags))/i\        LogInfo(u8"DIAG: before LoadMap");' app/jni/OpenSWD3e/src/game/game_field.cpp
@@ -127,6 +128,13 @@ jobs:
           sed -i '/kOverlaysAt) != 0/i\        LogInfo(u8"DIAG-F: roles done");' app/jni/OpenSWD3e/src/map/field.cpp
           sed -i '/kScalesAt) != 0/i\        LogInfo(u8"DIAG-G: overlays done");' app/jni/OpenSWD3e/src/map/field.cpp
           sed -i '/this->scale.SetScales(/a\        LogInfo(u8"DIAG-H: LoadMap done");' app/jni/OpenSWD3e/src/map/field.cpp
+          # H) GetCachedMap 内部子函数级定位：M enter DecompressMap / N enter DecompressMsf3 / O enter OpenUnit /
+          #    P after DecompressMap(bytes0) / Q before OpenUnit(bytes0)。停在哪条即卡在哪个子函数。
+          sed -i '/void MapCache::DecompressMap(/a\        LogInfo(u8"DIAG-M: enter DecompressMap");' app/jni/OpenSWD3e/src/map/map_cache.cpp
+          sed -i '/void MapCache::DecompressMsf3(/a\        LogInfo(u8"DIAG-N: enter DecompressMsf3");' app/jni/OpenSWD3e/src/map/map_cache.cpp
+          sed -i '/MapCache::OpenUnit(int unit)/a\        LogInfo(u8"DIAG-O: enter OpenUnit");' app/jni/OpenSWD3e/src/map/map_cache.cpp
+          sed -i '/DecompressMap(0, base/a\        LogInfo(u8"DIAG-P: after DecompressMap bytes0");' app/jni/OpenSWD3e/src/map/map_cache.cpp
+          sed -i '/return this->OpenUnit(0);/i\        LogInfo(u8"DIAG-Q: before OpenUnit bytes0");' app/jni/OpenSWD3e/src/map/map_cache.cpp
           echo "=== src/core 文件 ===" && ls -1 $WS/app/jni/OpenSWD3e/src/core/
 
           # toml++ v3.4.0 头文件
