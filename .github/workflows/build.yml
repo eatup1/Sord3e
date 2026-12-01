@@ -31,16 +31,23 @@ jobs:
           yes | sdkmanager --licenses || true
           sdkmanager --install "platform-tools" "platforms;android-35" "cmake;3.22.1"
 
-      - name: 安装 FFmpeg 开发头（仅编译期提供头，arm64 不链接 FFmpeg）
+      - name: 准备 FFmpeg 干净头目录（仅编译期提供头，arm64 不链接 FFmpeg）
         run: |
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends \
             libavcodec-dev libavformat-dev libavutil-dev \
             libswresample-dev libswscale-dev
-          FFINC=$(dirname "$(find /usr -name avcodec.h | head -1)")
-          echo "FFMPEG_INC=$FFINC" >> $GITHUB_ENV
-          echo "=== FFmpeg 头目录: $FFINC ==="
-          find /usr -name avcodec.h 2>/dev/null
+          # 只复制 FFmpeg 的 libav*/libsw* 头，不带主机 glibc 的 sys/ 系统头，
+          # 避免把 /usr/include/x86_64-linux-gnu 整体暴露给 NDK 导致 cdefs.h 冲突
+          AVCODEC=$(find /usr/include -path '*/libavcodec/avcodec.h' | head -1)
+          ROOT=$(dirname "$(dirname "$AVCODEC")")   # 含 libavcodec 的父级
+          rm -rf /tmp/ffinc && mkdir -p /tmp/ffinc
+          for d in libavcodec libavformat libavutil libswresample libswscale; do
+            [ -d "$ROOT/$d" ] && cp -r "$ROOT/$d" /tmp/ffinc/
+          done
+          echo "FFMPEG_INC=/tmp/ffinc" >> $GITHUB_ENV
+          echo "=== FFmpeg 干净头根: $ROOT -> /tmp/ffinc ==="
+          ls /tmp/ffinc
 
       - name: NDK r27c
         uses: nttld/setup-ndk@v1
