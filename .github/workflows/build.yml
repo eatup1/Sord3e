@@ -8,7 +8,7 @@ jobs:
   build:
     runs-on: ubuntu-latest
     steps:
-      - name: Checkout 仓库（只含本仓库的 5 个配置文件）
+      - name: Checkout 仓库（只含本仓库的配置文件与 patches）
         uses: actions/checkout@v4
 
       - name: JDK 17
@@ -40,7 +40,7 @@ jobs:
           # 只复制 FFmpeg 的 libav*/libsw* 头，不带主机 glibc 的 sys/ 系统头，
           # 避免把 /usr/include/x86_64-linux-gnu 整体暴露给 NDK 导致 cdefs.h 冲突
           AVCODEC=$(find /usr/include -path '*/libavcodec/avcodec.h' | head -1)
-          ROOT=$(dirname "$(dirname "$AVCODEC")")   # 含 libavcodec 的父级
+          ROOT=$(dirname "$(dirname "$AVCODEC")")
           rm -rf /tmp/ffinc && mkdir -p /tmp/ffinc
           for d in libavcodec libavformat libavutil libswresample libswscale; do
             [ -d "$ROOT/$d" ] && cp -r "$ROOT/$d" /tmp/ffinc/
@@ -82,73 +82,15 @@ jobs:
           # 删掉 "SDL3" 项，只加载 main。
           sed -i '/"SDL3",/d' $WS/app/src/main/java/org/libsdl/app/SDLActivity.java
 
-          # OpenSWD3e 游戏源码 -> app/jni/OpenSWD3e/src
+          # OpenSWD3e 游戏源码 -> app/jni/OpenSWD3e/src（CI clone，不读本仓库 src）
           git clone --depth 1 https://github.com/Ouroboros/OpenSWD3e.git /tmp/swd3e
-          mkdir -p $WS/app/jni/OpenSWD3e/src/core
+          mkdir -p $WS/app/jni/OpenSWD3e/src/core $WS/app/jni/OpenSWD3e/src/platform
           cp -r /tmp/swd3e/src/. $WS/app/jni/OpenSWD3e/src/
 
-          # build_options.h.in 模板：上游个别版本可能未随 src 带出，
-          # 由我们直接写入，保证 configure_file 能找到（内容与上游一致）。
-          mkdir -p $WS/app/jni/OpenSWD3e/src/core
-          cat > $WS/app/jni/OpenSWD3e/src/core/build_options.h.in <<'SWDEOF'
-#pragma once
-
-// The options of the build (CMakeLists.txt makes core/build_options.h of this file).
-namespace swd3e::BuildOptions
-{
-
-// SWD3E_DIAGNOSTICS: the diagnostic logs are built in (LogDiagnostic); off for the packages.
-inline constexpr bool Diagnostics = @SWD3_DIAGNOSTICS@;
-
-}  // namespace swd3e::BuildOptions
-SWDEOF
+          # 补 build_options.h.in 模板与 FFmpeg stub（来自本仓库 patches/，不被 clone 覆盖）
+          cp $WS/app/jni/OpenSWD3e/patches/build_options.h.in $WS/app/jni/OpenSWD3e/src/core/build_options.h.in
+          cp $WS/app/jni/OpenSWD3e/patches/ffmpeg_stub.cpp $WS/app/jni/OpenSWD3e/src/platform/ffmpeg_stub.cpp
           echo "=== src/core 文件 ===" && ls -1 $WS/app/jni/OpenSWD3e/src/core/
-
-          # FFmpeg stub：阶段一不播片，给 audio_decoder/media_decoder 用到的 FFmpeg 函数
-          # 提供空定义，避免 dlopen 报 "cannot locate symbol"。由 build.yml 直接生成，
-          # 不依赖 clone 的 src（避免被覆盖）。
-          mkdir -p $WS/app/jni/OpenSWD3e/src/platform
-          cat > $WS/app/jni/OpenSWD3e/src/platform/ffmpeg_stub.cpp <<'STUBEOF'
-// 阶段一 stub：本阶段不播片、不解压压缩音，FFmpeg 的解码/封装函数不会被真正调用。
-extern "C"
-{
-// libavformat / libavutil / libavcodec
-void* av_malloc(...) { return 0; }
-void* avio_alloc_context(...) { return 0; }
-void* avformat_alloc_context(...) { return 0; }
-void* av_packet_alloc(...) { return 0; }
-void* av_frame_alloc(...) { return 0; }
-int avcodec_receive_frame(...) { return -1; }
-int avformat_open_input(...) { return -1; }
-int avformat_find_stream_info(...) { return -1; }
-int av_find_best_stream(...) { return -1; }
-void* avcodec_alloc_context3(...) { return 0; }
-int avcodec_parameters_to_context(...) { return -1; }
-int avcodec_open2(...) { return -1; }
-void* avcodec_find_decoder(...) { return 0; }
-void avcodec_free_context(...) { }
-int avformat_close_input(...) { return -1; }
-int av_read_frame(...) { return -1; }
-int avcodec_send_packet(...) { return -1; }
-void av_packet_unref(...) { }
-void av_frame_free(...) { }
-void av_packet_free(...) { }
-void av_frame_unref(...) { }
-void av_freep(...) { }
-void avio_context_free(...) { }
-void av_channel_layout_default(...) { }
-// libswresample
-int swr_alloc_set_opts2(...) { return -1; }
-int swr_init(...) { return -1; }
-void swr_free(...) { }
-int swr_get_out_samples(...) { return 0; }
-int swr_convert(...) { return 0; }
-// libswscale
-void* sws_getCachedContext(...) { return 0; }
-int sws_scale(...) { return 0; }
-void sws_freeContext(...) { }
-}  // extern "C"
-STUBEOF
 
           # toml++ v3.4.0 头文件
           mkdir -p $WS/app/jni/OpenSWD3e/third_party/tomlplusplus
