@@ -6,6 +6,12 @@ android {
     namespace = "org.libsdl.app"
     compileSdkVersion 35
 
+    externalNativeBuild {
+        cmake {
+            path 'jni/CMakeLists.txt'
+        }
+    }
+
     defaultConfig {
         minSdkVersion 21
         targetSdkVersion 35
@@ -18,9 +24,7 @@ android {
 
         externalNativeBuild {
             cmake {
-                path 'jni/CMakeLists.txt'
-                arguments "-DANDROID_PLATFORM=android-21",
-                          "-DANDROID_STL=c++_static",
+                arguments "-DANDROID_STL=c++_static",
                           "-DCMAKE_BUILD_TYPE=RelWithDebInfo"
             }
         }
