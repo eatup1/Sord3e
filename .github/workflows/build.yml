@@ -83,8 +83,11 @@ jobs:
           sed -i '/"SDL3",/d' $WS/app/src/main/java/org/libsdl/app/SDLActivity.java
 
           # Android 7 公共目录 /sdcard/Swd3e 需要存储权限：Manifest 声明 + onCreate 运行时申请
+          # 注意：不能用静态 requestPermission()——它内部 getContext() 取 SDL.mContext，
+          # 而 mContext 在 onCreate 后期 SDL.setContext(this) 才设置，super.onCreate 后调用会 NPE 崩溃；
+          # 改用实例方法 this.requestPermissions，不依赖 mContext。
           sed -i 's#<application android:label=#    <uses-permission android:name="android.permission.WRITE_EXTERNAL_STORAGE" />\n    <application android:label=#' $WS/app/src/main/AndroidManifest.xml
-          sed -i '/super.onCreate(savedInstanceState);/a\        requestPermission(android.Manifest.permission.WRITE_EXTERNAL_STORAGE, 1);' $WS/app/src/main/java/org/libsdl/app/SDLActivity.java
+          sed -i '/super.onCreate(savedInstanceState);/a\        this.requestPermissions(new String[]{android.Manifest.permission.WRITE_EXTERNAL_STORAGE}, 1);' $WS/app/src/main/java/org/libsdl/app/SDLActivity.java
           echo "=== Manifest 权限 / onCreate 注入检查 ==="
           grep -n "WRITE_EXTERNAL_STORAGE" $WS/app/src/main/AndroidManifest.xml $WS/app/src/main/java/org/libsdl/app/SDLActivity.java
 
