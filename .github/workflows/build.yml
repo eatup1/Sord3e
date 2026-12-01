@@ -78,6 +78,10 @@ jobs:
           cp    /tmp/SDL/android-project/app/src/main/AndroidManifest.xml $WS/app/src/main/
           cp    /tmp/SDL/android-project/app/proguard-rules.pro $WS/app/ 2>/dev/null || true
 
+          # SDL3 已静态链进 libmain.so，APK 内没有 libSDL3.so；getLibraries() 默认先 load SDL3 会失败，
+          # 删掉 "SDL3" 项，只加载 main。
+          sed -i '/"SDL3",/d' $WS/app/src/main/java/org/libsdl/app/SDLActivity.java
+
           # OpenSWD3e 游戏源码 -> app/jni/OpenSWD3e/src
           git clone --depth 1 https://github.com/Ouroboros/OpenSWD3e.git /tmp/swd3e
           mkdir -p $WS/app/jni/OpenSWD3e/third_party/tomlplusplus
