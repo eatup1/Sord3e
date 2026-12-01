@@ -46,10 +46,14 @@ jobs:
           WS=$GITHUB_WORKSPACE
           mkdir -p $WS/app/jni $WS/app/src/main
 
+                  
           # SDL3 release-3.4.18：源码 -> app/jni/SDL
           git clone --depth 1 --branch release-3.4.18 \
             https://github.com/libsdl-org/SDL.git /tmp/SDL
           cp -a /tmp/SDL $WS/app/jni/SDL
+          # SDL3 源码自带的 android-project 模板壳不需要，删掉以免混入多余的 wrapper.jar
+          rm -rf $WS/app/jni/SDL/android-project
+
 
           # Java 壳 / Manifest / 资源从 SDL3 官方 android-project 模板补全
           cp -a /tmp/SDL/android-project/app/src/main/java $WS/app/src/main/
