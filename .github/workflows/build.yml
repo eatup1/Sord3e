@@ -82,6 +82,12 @@ jobs:
           # 删掉 "SDL3" 项，只加载 main。
           sed -i '/"SDL3",/d' $WS/app/src/main/java/org/libsdl/app/SDLActivity.java
 
+          # Android 7 公共目录 /sdcard/Swd3e 需要存储权限：Manifest 声明 + onCreate 运行时申请
+          sed -i 's#<application android:label=#    <uses-permission android:name="android.permission.WRITE_EXTERNAL_STORAGE" />\n    <application android:label=#' $WS/app/src/main/AndroidManifest.xml
+          sed -i '/super.onCreate(savedInstanceState);/a\        requestPermission(android.Manifest.permission.WRITE_EXTERNAL_STORAGE, 1);' $WS/app/src/main/java/org/libsdl/app/SDLActivity.java
+          echo "=== Manifest 权限 / onCreate 注入检查 ==="
+          grep -n "WRITE_EXTERNAL_STORAGE" $WS/app/src/main/AndroidManifest.xml $WS/app/src/main/java/org/libsdl/app/SDLActivity.java
+
           # OpenSWD3e 游戏源码 -> app/jni/OpenSWD3e/src（CI clone，不读本仓库 src）
           git clone --depth 1 https://github.com/Ouroboros/OpenSWD3e.git /tmp/swd3e
           mkdir -p $WS/app/jni/OpenSWD3e/src/core $WS/app/jni/OpenSWD3e/src/platform
@@ -90,6 +96,15 @@ jobs:
           # 补 build_options.h.in 模板与 FFmpeg stub（来自本仓库 patches/，不被 clone 覆盖）
           cp $WS/app/jni/OpenSWD3e/patches/build_options.h.in $WS/app/jni/OpenSWD3e/src/core/build_options.h.in
           cp $WS/app/jni/OpenSWD3e/patches/ffmpeg_stub.cpp $WS/app/jni/OpenSWD3e/src/platform/ffmpeg_stub.cpp
+          # 安卓适配补丁（内联进 build.yml，不再单独建 android_patch.py）：公共目录、日志目录、关闭启动器
+          # A) 公共目录 /sdcard/Swd3e：定义 androidExternal 变量
+          sed -i '/const std::filesystem::path programDirectory = swd3e::ProgramDirectory();/a\#ifdef __ANDROID__\n    const char* androidExternal = "/sdcard/Swd3e";\n#else\n    const char* androidExternal = nullptr;\n#endif' app/jni/OpenSWD3e/src/app/main.cpp
+          # B) 日志目录 -> /sdcard/Swd3e/logs（替换原 logDirectory 行）
+          sed -i '/std::filesystem::path logDirectory = programDirectory \/ "logs";/c\#ifdef __ANDROID__\n    std::filesystem::path logDirectory = (androidExternal != nullptr)\n        ? std::filesystem::path(androidExternal) \/ "logs" : programDirectory \/ "logs";\n#else\n    std::filesystem::path logDirectory = programDirectory \/ "logs";\n#endif' app/jni/OpenSWD3e/src/app/main.cpp
+          # C) data_dir 未显式配置时默认指向公共目录
+          sed -i '/if (!settings.DataDirectory().empty())/i\#ifdef __ANDROID__\n    if (settings.DataDirectory().empty() \&\& androidExternal != nullptr)\n    {\n        settings.values.paths.dataDir = std::string(androidExternal);\n    }\n#endif' app/jni/OpenSWD3e/src/app/main.cpp
+          # D) 关闭只认鼠标的启动器，直接进标题菜单
+          sed -i '/game.host = settings;/a\#ifdef __ANDROID__\n    game.host.values.game.launcher = false;\n#endif' app/jni/OpenSWD3e/src/app/main.cpp
           echo "=== src/core 文件 ===" && ls -1 $WS/app/jni/OpenSWD3e/src/core/
 
           # toml++ v3.4.0 头文件
