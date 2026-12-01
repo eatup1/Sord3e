@@ -1,1 +1,78 @@
 
+name: Build OpenSWD3e APK
+
+# 手动触发：仓库 Actions 页 → Run workflow
+on:
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout 仓库（只含本仓库的配置文件）
+        uses: actions/checkout@v4
+
+      - name: JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: 安装 SDK 平台、CMake 与接受许可
+        run: |
+          sdkmanager --install "platforms;android-35" "cmake;3.22.1"
+          yes | sdkmanager --licenses || true
+
+      - name: NDK r27c
+        uses: nttld/setup-ndk@v1
+        id: setup-ndk
+        with:
+          ndk-version: r27c
+          add-to-path: false
+
+      - name: 设置 NDK 环境
+        run: echo "ANDROID_NDK_HOME=${{ steps.setup-ndk.outputs.ndk-path }}" >> $GITHUB_ENV
+
+      - name: 组装工程：拉 SDL3 / 模板壳 / OpenSWD3e / toml++
+        run: |
+          set -e
+          WS=$GITHUB_WORKSPACE
+          mkdir -p $WS/app/jni $WS/app/src/main
+
+          # SDL3 release-3.4.18：源码 -> app/jni/SDL
+          git clone --depth 1 --branch release-3.4.18 \
+            https://github.com/libsdl-org/SDL.git /tmp/SDL
+          cp -a /tmp/SDL $WS/app/jni/SDL
+
+          # Java 壳 / Manifest / 资源从 SDL3 官方 android-project 模板补全
+          cp -a /tmp/SDL/android-project/app/src/main/java $WS/app/src/main/
+          cp -a /tmp/SDL/android-project/app/src/main/res  $WS/app/src/main/
+          cp    /tmp/SDL/android-project/app/src/main/AndroidManifest.xml $WS/app/src/main/
+          cp    /tmp/SDL/android-project/app/proguard-rules.pro $WS/app/ 2>/dev/null || true
+
+          # OpenSWD3e 游戏源码 -> app/jni/OpenSWD3e/src
+          git clone --depth 1 https://github.com/Ouroboros/OpenSWD3e.git /tmp/swd3e
+          mkdir -p $WS/app/jni/OpenSWD3e/third_party/tomlplusplus
+          cp -r /tmp/swd3e/src $WS/app/jni/OpenSWD3e/src
+
+          # toml++ v3.4.0 头文件
+          git clone --depth 1 --branch v3.4.0 \
+            https://github.com/marzer/tomlplusplus.git /tmp/tomlpp
+          cp /tmp/tomlpp/toml.hpp $WS/app/jni/OpenSWD3e/third_party/tomlplusplus/toml.hpp
+
+      - name: gradle 环境（8.12，匹配 AGP 8.7.3）
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.12'
+
+      - name: 构建 debug APK
+        run: gradle assembleDebug --no-daemon --stacktrace
+
+      - name: 上传 APK 产物
+        uses: actions/upload-artifact@v4
+        with:
+          name: swd3e-debug-apk
+          path: app/build/outputs/apk/debug/app-debug.apk
