@@ -28,6 +28,7 @@ configure_file(
 add_library(main SHARED ${SWD3E_SOURCES})
 
 target_compile_features(main PRIVATE cxx_std_20)
+target_compile_definitions(main PRIVATE TOML_EXCEPTIONS=0)
 
 target_include_directories(main PRIVATE
     "${OPENSWD3E_ROOT}/src"
