@@ -1,56 +1,25 @@
-plugins {
-     id 'com.android.application'
-}
+// Top-level build file where you can add configuration options common to all sub-projects/modules.
 
-# OpenSWD3e 固定走 CMake（buildWithCMake），不使用 ndk-build。
-def buildWithCMake = true
+buildscript {
+    repositories {
+        mavenCentral()
+        google()
+    }
+    dependencies {
+        classpath 'com.android.tools.build:gradle:8.7.3'
 
-android {
-    namespace = "org.libsdl.app"
-    compileSdkVersion 35
-    # 不固定 ndkVersion：由 CI 安装的 NDK 决定，避免版本不符
-    defaultConfig {
-        minSdkVersion 21
-        targetSdkVersion 35
-        versionCode 1
-        versionName "1.0"
-        # ABI 过滤必须放在 ndk{} 块里；写在 cmake{} 内无效。
-        # 双 ABI：armeabi-v7a（32 位老系统）+ arm64-v8a（64 位），系统按位宽自选。
-        ndk {
-            abiFilters 'armeabi-v7a', 'arm64-v8a'
-        }
-        externalNativeBuild {
-            cmake {
-                # path 与 arguments 放同一块，AGP 一定认作 native build
-                path 'jni/CMakeLists.txt'
-                # c++_static：让 libmain.so 自包含，避免运行时再找 libc++_shared.so
-                arguments "-DANDROID_PLATFORM=android-21",
-                          "-DANDROID_STL=c++_static",
-                          "-DCMAKE_BUILD_TYPE=RelWithDebInfo"
-                # SDL3 与游戏源码由 CI workflow 在构建前拉取到位，无需本地 vendor。
-            }
-        }
-    }
-    buildTypes {
-        release {
-            minifyEnabled false
-            proguardFiles getDefaultProguardFile('proguard-android.txt'), 'proguard-rules.pro'
-        }
-    }
-    applicationVariants.all { variant ->
-        tasks["merge${variant.name.capitalize()}Assets"]
-            .dependsOn("externalNativeBuild${variant.name.capitalize()}")
-    }
-    if (!project.hasProperty('EXCLUDE_NATIVE_LIBS')) {
-        sourceSets.main {
-            jniLibs.srcDir 'libs'
-        }
-    }
-    lint {
-        abortOnError = false
+        // NOTE: Do not place your application dependencies here; they belong
+        // in the individual module build.gradle files
     }
 }
 
-dependencies {
-    implementation fileTree(include: ['*.jar'], dir: 'libs')
+allprojects {
+    repositories {
+        mavenCentral()
+        google()
+    }
+}
+
+task clean(type: Delete) {
+    delete rootProject.buildDir
 }
