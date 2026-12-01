@@ -111,13 +111,22 @@ jobs:
           # E) 进地图卡死修复：FirstVisitFlags 表(0x19)原先只判 MapsWord!=0 作终止、无越界保护，
           #    原版资源缺该表条目时越界 MapsWord 返回 0xFFFF 使条件恒真 -> 死循环；补 at+1<data.size()。
           sed -i 's#MapsWord(data, at) != 0; at += kFirstVisitPairBytes#MapsWord(data, at) != 0 \&\& at + 1 < data.size(); at += kFirstVisitPairBytes#' app/jni/OpenSWD3e/src/game/game_field.cpp
-          # F) 诊断日志：重跑后日志停在最后一条 DIAG，即卡死阶段（after loading-start / after music-zone /
-          #    before LoadMap / LoadMap returned / after camera）。若修复后仍卡，凭最后一条 DIAG 定位。
+          # F) LoadCity 诊断日志：重跑后日志停在最后一条 DIAG，即卡死阶段。
           sed -i '/this->ShowLoading(kLoadingStart);/a\        LogInfo(u8"DIAG: after loading-start");' app/jni/OpenSWD3e/src/game/game_field.cpp
           sed -i '/this->MusicZone(map);/a\        LogInfo(u8"DIAG: after music-zone");' app/jni/OpenSWD3e/src/game/game_field.cpp
           sed -i '/if (!this->field.LoadMap(unit, this->systemFlags))/i\        LogInfo(u8"DIAG: before LoadMap");' app/jni/OpenSWD3e/src/game/game_field.cpp
           sed -i '/MapHeader& header = game.map;/i\        LogInfo(u8"DIAG: LoadMap returned");' app/jni/OpenSWD3e/src/game/game_field.cpp
           sed -i '/this->field.CenterCamera();/a\        LogInfo(u8"DIAG: after camera");' app/jni/OpenSWD3e/src/game/game_field.cpp
+          # G) LoadMap 分段诊断：区分卡在解码(GetCachedMap)还是块遍历。顺序：A lmf opened / B entry found /
+          #    C before GetCachedMap / D after GetCachedMap / E blocks unpacked / F roles done / G overlays done / H LoadMap done
+          sed -i '/u32 directory = 0;/i\        LogInfo(u8"DIAG-A: lmf opened");' app/jni/OpenSWD3e/src/map/field.cpp
+          sed -i '/unitBase = Dword/a\        LogInfo(u8"DIAG-B: entry found");' app/jni/OpenSWD3e/src/map/field.cpp
+          sed -i '/GetCachedMap(map, base/i\        LogInfo(u8"DIAG-C: before GetCachedMap");' app/jni/OpenSWD3e/src/map/field.cpp
+          sed -i '/GetCachedMap(map, base/a\        LogInfo(u8"DIAG-D: after GetCachedMap");' app/jni/OpenSWD3e/src/map/field.cpp
+          sed -i '/kRegionsAt)));/i\        LogInfo(u8"DIAG-E: blocks unpacked");' app/jni/OpenSWD3e/src/map/field.cpp
+          sed -i '/kOverlaysAt) != 0/i\        LogInfo(u8"DIAG-F: roles done");' app/jni/OpenSWD3e/src/map/field.cpp
+          sed -i '/kScalesAt) != 0/i\        LogInfo(u8"DIAG-G: overlays done");' app/jni/OpenSWD3e/src/map/field.cpp
+          sed -i '/this->scale.SetScales(/a\        LogInfo(u8"DIAG-H: LoadMap done");' app/jni/OpenSWD3e/src/map/field.cpp
           echo "=== src/core 文件 ===" && ls -1 $WS/app/jni/OpenSWD3e/src/core/
 
           # toml++ v3.4.0 头文件
