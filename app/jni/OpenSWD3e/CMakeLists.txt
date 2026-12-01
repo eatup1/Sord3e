@@ -46,14 +46,11 @@ target_include_directories(main PRIVATE
     "${CMAKE_CURRENT_BINARY_DIR}/generated"
     "${SWD3E_ROOT}/third_party/tomlplusplus")   # toml.hpp：工程内固定，外部根也回退到这里
 
-# CI apt 装的 FFmpeg 开发头：NDK --sysroot 不搜 host /usr/include。
-# 优先读取 build.yml 自动探测写入的 FFMPEG_INC 环境变量；兜底加候选 multiarch 目录。
+# CI 把 FFmpeg 的 libav*/libsw* 头复制到 /tmp/ffinc（不含主机 glibc 系统头），
+# 由 build.yml 写入 FFMPEG_INC。只挂这个干净根目录，绝不暴露 /usr/include 系统头。
 if(DEFINED ENV{FFMPEG_INC})
     target_include_directories(main PRIVATE "$ENV{FFMPEG_INC}")
 endif()
-target_include_directories(main PRIVATE
-    /usr/include/x86_64-linux-gnu
-    /usr/local/include)
 
 # ARM 无 SSE2：去掉上游 -msse2/-mfpmath=sse，只保留浮点无收缩与严格别名
 target_compile_options(main PRIVATE -ffp-contract=off -fno-strict-aliasing)
