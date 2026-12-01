@@ -84,10 +84,74 @@ jobs:
 
           # OpenSWD3e 游戏源码 -> app/jni/OpenSWD3e/src
           git clone --depth 1 https://github.com/Ouroboros/OpenSWD3e.git /tmp/swd3e
-          mkdir -p $WS/app/jni/OpenSWD3e/third_party/tomlplusplus
-          cp -r /tmp/swd3e/src $WS/app/jni/OpenSWD3e/src
+          mkdir -p $WS/app/jni/OpenSWD3e/src/core
+          cp -r /tmp/swd3e/src/. $WS/app/jni/OpenSWD3e/src/
+
+          # build_options.h.in 模板：上游个别版本可能未随 src 带出，
+          # 由我们直接写入，保证 configure_file 能找到（内容与上游一致）。
+          mkdir -p $WS/app/jni/OpenSWD3e/src/core
+          cat > $WS/app/jni/OpenSWD3e/src/core/build_options.h.in <<'SWDEOF'
+#pragma once
+
+// The options of the build (CMakeLists.txt makes core/build_options.h of this file).
+namespace swd3e::BuildOptions
+{
+
+// SWD3E_DIAGNOSTICS: the diagnostic logs are built in (LogDiagnostic); off for the packages.
+inline constexpr bool Diagnostics = @SWD3_DIAGNOSTICS@;
+
+}  // namespace swd3e::BuildOptions
+SWDEOF
+          echo "=== src/core 文件 ===" && ls -1 $WS/app/jni/OpenSWD3e/src/core/
+
+          # FFmpeg stub：阶段一不播片，给 audio_decoder/media_decoder 用到的 FFmpeg 函数
+          # 提供空定义，避免 dlopen 报 "cannot locate symbol"。由 build.yml 直接生成，
+          # 不依赖 clone 的 src（避免被覆盖）。
+          mkdir -p $WS/app/jni/OpenSWD3e/src/platform
+          cat > $WS/app/jni/OpenSWD3e/src/platform/ffmpeg_stub.cpp <<'STUBEOF'
+// 阶段一 stub：本阶段不播片、不解压压缩音，FFmpeg 的解码/封装函数不会被真正调用。
+extern "C"
+{
+// libavformat / libavutil / libavcodec
+void* av_malloc(...) { return 0; }
+void* avio_alloc_context(...) { return 0; }
+void* avformat_alloc_context(...) { return 0; }
+void* av_packet_alloc(...) { return 0; }
+void* av_frame_alloc(...) { return 0; }
+int avcodec_receive_frame(...) { return -1; }
+int avformat_open_input(...) { return -1; }
+int avformat_find_stream_info(...) { return -1; }
+int av_find_best_stream(...) { return -1; }
+void* avcodec_alloc_context3(...) { return 0; }
+int avcodec_parameters_to_context(...) { return -1; }
+int avcodec_open2(...) { return -1; }
+void* avcodec_find_decoder(...) { return 0; }
+void avcodec_free_context(...) { }
+int avformat_close_input(...) { return -1; }
+int av_read_frame(...) { return -1; }
+int avcodec_send_packet(...) { return -1; }
+void av_packet_unref(...) { }
+void av_frame_free(...) { }
+void av_packet_free(...) { }
+void av_frame_unref(...) { }
+void av_freep(...) { }
+void avio_context_free(...) { }
+void av_channel_layout_default(...) { }
+// libswresample
+int swr_alloc_set_opts2(...) { return -1; }
+int swr_init(...) { return -1; }
+void swr_free(...) { }
+int swr_get_out_samples(...) { return 0; }
+int swr_convert(...) { return 0; }
+// libswscale
+void* sws_getCachedContext(...) { return 0; }
+int sws_scale(...) { return 0; }
+void sws_freeContext(...) { }
+}  // extern "C"
+STUBEOF
 
           # toml++ v3.4.0 头文件
+          mkdir -p $WS/app/jni/OpenSWD3e/third_party/tomlplusplus
           git clone --depth 1 --branch v3.4.0 \
             https://github.com/marzer/tomlplusplus.git /tmp/tomlpp
           cp /tmp/tomlpp/toml.hpp $WS/app/jni/OpenSWD3e/third_party/tomlplusplus/toml.hpp
