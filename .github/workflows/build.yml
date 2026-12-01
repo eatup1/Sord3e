@@ -100,6 +100,18 @@ jobs:
       - name: 构建 debug APK
         run: gradle assembleDebug --no-daemon --stacktrace
 
+      - name: 检查 libmain.so 残留未定义 FFmpeg 符号（兜底查漏）
+        if: always()
+        run: |
+          SO=$(find app/build -name 'libmain.so' | head -1)
+          echo "=== $SO ==="
+          NM="$ANDROID_NDK_HOME/toolchains/llvm/prebuilt/linux-x86_64/bin/llvm-nm"
+          if [ -x "$NM" ] && [ -n "$SO" ]; then
+            "$NM" -u "$SO" 2>/dev/null | grep -E ' (av_|swr_|sws_|avio_)' || echo "OK: 无未定义 FFmpeg 符号"
+          else
+            echo "nm 或 libmain.so 未找到，跳过"
+          fi
+
       - name: 上传 APK 产物
         uses: actions/upload-artifact@v4
         with:
