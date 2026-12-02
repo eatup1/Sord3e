@@ -133,6 +133,8 @@ jobs:
           #    M/N/O 必须插在函数开括号 { 之后；插在签名与 { 之间会编译报 expected function body，
           #    故用 patches/enter_diag.py 定位开括号后插入（sed 做不到）。
           python3 $WS/app/jni/OpenSWD3e/patches/enter_diag.py app/jni/OpenSWD3e/src/map/map_cache.cpp
+          # W0~W5 渲染分段：对 field_view.cpp 再跑同一脚本（map_cache 锚点在它内部不匹配，互不影响）
+          python3 $WS/app/jni/OpenSWD3e/patches/enter_diag.py app/jni/OpenSWD3e/src/map/field_view.cpp
           sed -i '/DecompressMap(0, base/a\        LogInfo(u8"DIAG-P: after DecompressMap bytes0");' app/jni/OpenSWD3e/src/map/map_cache.cpp
           sed -i '/return this->OpenUnit(0);/i\        LogInfo(u8"DIAG-Q: before OpenUnit bytes0");' app/jni/OpenSWD3e/src/map/map_cache.cpp
           echo "=== src/core 文件 ===" && ls -1 $WS/app/jni/OpenSWD3e/src/core/
